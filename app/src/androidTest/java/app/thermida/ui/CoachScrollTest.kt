@@ -57,7 +57,6 @@ class CoachScrollTest {
             }
         }
         rule.waitForIdle()
-        val listBottom = rule.onNode(list).fetchSemanticsNode().boundsInRoot.bottom
         rule.mainClock.autoAdvance = false
         // The answer arrives in place of "Thinking…" and starts typing out.
         messages = listOf(question, reply)
@@ -65,23 +64,26 @@ class CoachScrollTest {
         typingAt = reply.at
 
         // Where the answer's text ends on screen, frame by frame, against the bottom of the chat.
-        val trace = mutableListOf<Float>()
+        // The chat is measured every frame too: it gets shorter as the question pills slide in under it.
+        fun chatBottom() = rule.onNode(list).fetchSemanticsNode().boundsInRoot.bottom
+        val trace = mutableListOf<Pair<Float, Float>>()
         repeat(150) {
             rule.mainClock.advanceTimeByFrame()
             val text = rule.onAllNodes(hasText("Line 1 of", substring = true)).fetchSemanticsNodes().firstOrNull()
-            if (text != null) trace += text.boundsInRoot.bottom
+            if (text != null) trace += text.boundsInRoot.bottom to chatBottom()
         }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         val end = rule.onNode(hasText("Line 40 of", substring = true)).fetchSemanticsNode().boundsInRoot.bottom
-        trace.forEachIndexed { i, b -> Log.i("CoachScroll", "frame $i textBottom=$b listBottom=$listBottom") }
+        val listBottom = chatBottom()
+        trace.forEachIndexed { i, (text, chat) -> Log.i("CoachScroll", "frame $i textBottom=$text listBottom=$chat") }
         Log.i("CoachScroll", "end textBottom=$end listBottom=$listBottom")
 
         // Bounds are cut off at the edge of the chat, so text running off below ends exactly at its
         // bottom; text that's followed ends above it, by the list's bottom padding.
-        val reached = trace.indexOfFirst { it > listBottom - 80f }
+        val reached = trace.indexOfFirst { (text, chat) -> text > chat - 80f }
         assertTrue("the answer never got longer than the screen", reached >= 0)
-        val runOff = trace.drop(reached).count { it >= listBottom - 1f }
+        val runOff = trace.drop(reached).count { (text, chat) -> text >= chat - 1f }
         assertTrue("the newest line was below the chat in $runOff frames", runOff <= 2)
         assertTrue("didn't end with the last line in view: text ends at $end, chat at $listBottom", end < listBottom - 1f)
     }

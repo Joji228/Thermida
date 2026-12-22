@@ -763,7 +763,9 @@ private fun NavHostController.switchTab(route: Any) {
 }
 
 /** Back to the diary, closing whatever is open over it. */
-private fun NavHostController.toDiary() {
+internal fun NavHostController.toDiary() {
+    // Already there: opening it again would replace the page, and lose the sheet a shortcut opens on it.
+    if (currentDestination?.hasRoute<TodayRoute>() == true) return
     if (!popBackStack<TodayRoute>(inclusive = false)) navigate(TodayRoute) { popUpTo(0) { inclusive = true } }
 }
 

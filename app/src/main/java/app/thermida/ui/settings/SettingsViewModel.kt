@@ -315,7 +315,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     /**
      * Saves the key (and, for a custom service, its address), then checks them by listing the
-     * models they can use.
+     * models they can use. If the engine in use has no key yet, this one takes over.
      */
     fun saveKey(provider: Provider, key: String, baseUrl: String = "") {
         viewModelScope.launch {
@@ -325,6 +325,9 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
                 keyCheck.value = KeyCheck.Idle
                 return@launch
             }
+            val ai = app.settings.ai.first()
+            val primary = ai.primaryAfterSaving(provider)
+            if (primary != ai.primary) app.settings.setPrimary(primary)
             check(provider, key.trim(), if (provider.needsBaseUrl) baseUrl.trim().trimEnd('/') else provider.baseUrl.orEmpty())
         }
     }

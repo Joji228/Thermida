@@ -72,6 +72,20 @@ class AiSettingsTest {
     }
 
     @Test
+    fun theFirstEngineConnectedIsTheOneUsed() {
+        // A fresh install starts on DeepSeek, without a key.
+        val gemini = AiSettings(keys = mapOf(Provider.GEMINI to "gm-key"))
+        assertEquals(Provider.GEMINI, gemini.primaryAfterSaving(Provider.GEMINI))
+        // An engine that already works is never swapped out by adding another.
+        val both = AiSettings(primary = Provider.DEEPSEEK, keys = keys)
+        assertEquals(Provider.DEEPSEEK, both.primaryAfterSaving(Provider.GEMINI))
+        // A custom service without its address can't take over yet.
+        val custom = AiSettings(keys = mapOf(Provider.CUSTOM to "k"))
+        assertEquals(Provider.DEEPSEEK, custom.primaryAfterSaving(Provider.CUSTOM))
+        assertEquals(Provider.CUSTOM, custom.copy(customBaseUrl = "https://example.com/v1").primaryAfterSaving(Provider.CUSTOM))
+    }
+
+    @Test
     fun backupOnlyComesFromAddedEngines() {
         val ai = AiSettings(primary = Provider.DEEPSEEK, keys = keys, fallback = true, engines = listOf(Provider.DEEPSEEK, Provider.OPENAI))
         // Gemini has a key but isn't on the list, so OpenAI is the backup.

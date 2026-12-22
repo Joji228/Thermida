@@ -131,6 +131,12 @@ data class AiSettings(
     /** Has everything needed to send a request. */
     fun isReady(provider: Provider) = keyFor(provider).isNotBlank() && (!provider.needsBaseUrl || customBaseUrl.isNotBlank())
 
+    /**
+     * The engine to use once [provider]'s key is saved: the current one if it works, otherwise
+     * [provider], so the first engine someone connects is the one their scans use.
+     */
+    fun primaryAfterSaving(provider: Provider) = if (!isReady(primary) && isReady(provider)) provider else primary
+
     /** The provider tried when [primary] fails; null when fallback is off or nothing else is set up. */
     val fallbackTarget: Provider?
         get() = if (!fallback) {

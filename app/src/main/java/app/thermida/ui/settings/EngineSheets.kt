@@ -278,6 +278,7 @@ internal fun AddEngineSheet(addable: List<Provider>, viewModel: SettingsViewMode
     var visible by remember { mutableStateOf(false) }
     var pasted by remember { mutableStateOf(false) }
     val check by viewModel.keyCheck.collectAsStateWithLifecycle()
+    val settings by viewModel.state.collectAsStateWithLifecycle()
     val chosen = provider
     val connected = check is KeyCheck.Ok
     Sheet(
@@ -396,8 +397,14 @@ internal fun AddEngineSheet(addable: List<Provider>, viewModel: SettingsViewMode
 
             Step(4, "Save and check") {
                 if (connected) {
+                    // A custom service has no automatic model, so it can't answer until one is chosen.
+                    val needsModel = chosen == Provider.CUSTOM && settings.ai.modelFor(chosen).isBlank()
                     Text(
-                        "Connected. ${chosen.title} answered, so scans and descriptions can use it.",
+                        if (needsModel) {
+                            "Connected. Now choose its model in Settings → AI engine, so scans and descriptions can use it."
+                        } else {
+                            "Connected. ${chosen.title} answered, so scans and descriptions can use it."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
