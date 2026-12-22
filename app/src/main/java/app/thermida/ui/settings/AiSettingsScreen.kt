@@ -204,8 +204,8 @@ fun AiSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                         SwitchRow(
                             title = "Use a backup",
                             subtitle = when {
-                                !ai.fallback -> "Off. Only ${ai.primary.title} is used. If it fails, you'll see why."
-                                ai.fallbackTarget == null -> "On, but no other engine has a key yet"
+                                !ai.fallback -> "Only ${ai.primary.title} is used. If it fails, you'll see why."
+                                ai.fallbackTarget == null -> "No other engine has a key yet"
                                 else -> "If ${ai.primary.title} fails, ${ai.fallbackTarget!!.title} tries the same photo"
                             },
                             checked = ai.fallback,

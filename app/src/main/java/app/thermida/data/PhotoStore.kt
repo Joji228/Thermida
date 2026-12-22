@@ -55,6 +55,15 @@ class PhotoStore(private val context: Context) {
         out.absolutePath
     }
 
+    /** A meal photo's own copy for a meal logged again, so deleting one of the two never takes the other's photo. */
+    suspend fun copyMealPhoto(path: String?): String? = withContext(Dispatchers.IO) {
+        if (!MealPhotos.isMealPhoto(path, mealDir)) return@withContext null
+        val from = File(path!!).takeIf { it.exists() } ?: return@withContext null
+        val out = File(mealDir, "meal_${System.currentTimeMillis()}_copy.jpg")
+        // A meal without its photo is still worth logging, so a full disk only loses the picture.
+        runCatching { from.copyTo(out, overwrite = true).absolutePath }.getOrNull()
+    }
+
     /** Deletes photos taken for scans, except the ones in [keep]. */
     fun clearCaptures(keep: List<File> = emptyList()) {
         val kept = keep.map { it.absolutePath }.toSet()

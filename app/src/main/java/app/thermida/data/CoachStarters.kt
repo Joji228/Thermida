@@ -16,7 +16,7 @@ object CoachStarters {
         "my body composition, my calories and protein today and this week against my targets, and the one thing to focus on next."
 
     val DEFAULTS = listOf(
-        "How am I doing this week?",
+        "What should I have for dinner?",
         "Am I eating enough protein?",
         "Explain my last weigh-in",
     )
@@ -40,7 +40,11 @@ object CoachStarters {
                 add("How's my weight trending?")
             }
         }
-        val defaults = if (lastWeighIn == null) DEFAULTS.filterNot { "weigh-in" in it } else DEFAULTS
+        // Dinner isn't asked about when a question above already covers what to eat, or you're over for the day.
+        val skipDinner = eatenToday.kcal <= 0.0 || (targets != null && eatenToday.kcal > targets.kcal)
+        val defaults = DEFAULTS
+            .filterNot { lastWeighIn == null && "weigh-in" in it }
+            .filterNot { skipDinner && "dinner" in it }
         return (timely + defaults).distinct().take(3)
     }
 }

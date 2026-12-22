@@ -1,5 +1,9 @@
 package app.thermida.ui.body
 
+import app.thermida.ui.components.CollapsingTitle
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
@@ -128,6 +132,7 @@ private val ALSO_SHOW_SHARE = setOf(Metric.MUSCLE)
 
 private val CHART_METRICS = listOf(Metric.WEIGHT, Metric.BMI, Metric.FAT, Metric.MUSCLE, Metric.WATER, Metric.VISCERAL)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BodyScreen(viewModel: BodyViewModel, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -159,20 +164,14 @@ fun BodyScreen(viewModel: BodyViewModel, onBack: () -> Unit) {
         )
     }
 
+    val title = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars),
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .nestedScroll(title.nestedScrollConnection),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
-            Spacer(Modifier.width(14.dp))
-            Text(stringResource(R.string.body), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        CollapsingTitle(stringResource(R.string.body), onBack, title) {
             // Two measurements side by side, from the one on screen and the one before it.
             if (state.scans.size > 1) {
                 RoundIconButton(Icons.Rounded.CompareArrows, "Compare measurements", { comparing = true })
@@ -194,6 +193,7 @@ fun BodyScreen(viewModel: BodyViewModel, onBack: () -> Unit) {
                     },
                 )
             }
+            Spacer(Modifier.width(12.dp))
         }
         if (state.loading) return@Column
 
@@ -404,8 +404,8 @@ private fun WeightProgress(state: BodyState, latest: BodyReport) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Trend ${trend.format(1)} kg", style = MaterialTheme.typography.titleSmall.merge(Numeric), modifier = Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            state.change7?.let { ChangePill("7d", it, losing) }
-            state.change30?.let { ChangePill("30d", it, losing) }
+            ChangePill("7d", state.change7, losing)
+            ChangePill("30d", state.change30, losing)
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -428,7 +428,9 @@ private fun WeightProgress(state: BodyState, latest: BodyReport) {
 }
 
 @Composable
-private fun ChangePill(label: String, change: Double, losing: Boolean) {
+private fun ChangePill(label: String, change: Double?, losing: Boolean) {
+    // No weigh-ins to compare: a dash, since "0.0 kg" would read as no change.
+    if (change == null) return Pill("$label —", MaterialTheme.colorScheme.onSurfaceVariant)
     val good = if (losing) change <= 0 else change >= 0
     val sign = if (change > 0.05) "+" else if (change < -0.05) "−" else ""
     Pill(

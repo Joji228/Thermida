@@ -1,5 +1,6 @@
 package app.thermida.ui.body
 
+import app.thermida.domain.TrendPoint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.thermida.AppContainer
@@ -75,10 +76,6 @@ class BodyViewModel(private val app: AppContainer) : ViewModel() {
             }
         }
         val trendNow = weightTrend.last().trend
-        fun changeSince(days: Long) = WeightTrend.at(weightTrend, today.minusDays(days))
-            ?.takeIf { weightTrend.first().date <= today.minusDays(days) }
-            ?.let { trendNow - it }
-
         return BodyState(
             loading = false,
             profile = profile,
@@ -90,11 +87,21 @@ class BodyViewModel(private val app: AppContainer) : ViewModel() {
             latestScanDate = scans.lastOrNull()?.first,
             scans = weighIns.zip(reports).filter { it.second.second.composition != null }.map { (w, r) -> ScanEntry(r.first, w.timestamp, r.second) },
             trendWeight = trendNow,
-            change7 = changeSince(7),
-            change30 = changeSince(30),
+            change7 = trendChange(weightTrend, today, 7),
+            change30 = trendChange(weightTrend, today, 30),
             series = series,
         )
     }
+}
+
+/**
+ * How far the weight trend moved over the last [days] days, or null when that can't be said: the
+ * history doesn't go back that far, or nothing was weighed in that time (that's no data, not "0.0 kg").
+ */
+internal fun trendChange(trend: List<TrendPoint>, today: LocalDate, days: Long): Double? {
+    val from = today.minusDays(days)
+    if (trend.isEmpty() || trend.first().date > from || trend.last().date <= from) return null
+    return WeightTrend.at(trend, from)?.let { trend.last().trend - it }
 }
 
 /** A metric's smoothed trend on a day, and how far it moved over the 30 days before. */

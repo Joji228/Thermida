@@ -1,5 +1,12 @@
 package app.thermida.ui.dashboard
 
+import app.thermida.ui.theme.readable
+import app.thermida.ui.settings.Sheet
+import app.thermida.ui.components.pressSpring
+import app.thermida.ui.components.SwipeToDelete
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
 import androidx.compose.foundation.background
@@ -43,7 +50,6 @@ import java.time.ZoneId
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -123,7 +129,7 @@ internal fun CaloriesCard(state: DashboardState) {
                 Text(
                     abs(left).format(),
                     style = MaterialTheme.typography.titleLarge.merge(Numeric),
-                    color = if (over) Nutrient.Protein else MaterialTheme.colorScheme.onSurface,
+                    color = if (over) readable(Nutrient.Protein) else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     if (over) "over" else "left",
@@ -184,9 +190,11 @@ internal fun WaterCard(ml: Int, goalMl: Int, onAdd: () -> Unit, onUndo: () -> Un
             Spacer(Modifier.width(8.dp))
             var addPressed by remember { mutableStateOf(false) }
             val addStep by rememberUpdatedState(onAdd)
+            val waterText = readable(Nutrient.Water)
             Row(
                 Modifier
                     .height(36.dp)
+                    .pressSpring(addPressed)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Nutrient.Water.copy(alpha = if (addPressed) 0.30f else 0.18f))
                     .semantics(mergeDescendants = true) {
@@ -201,8 +209,8 @@ internal fun WaterCard(ml: Int, goalMl: Int, onAdd: () -> Unit, onUndo: () -> Un
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Add, null, Modifier.size(16.dp), tint = Nutrient.Water)
-                Text(stringResource(R.string.s_500_ml), style = MaterialTheme.typography.labelLarge, color = Nutrient.Water)
+                Icon(Icons.Rounded.Add, null, Modifier.size(16.dp), tint = waterText)
+                Text(stringResource(R.string.s_500_ml), style = MaterialTheme.typography.labelLarge, color = waterText)
             }
         }
     }
@@ -217,6 +225,9 @@ internal fun WeightCard(
     onOpen: () -> Unit,
     /** Draw the smoothed trend rather than a line through the exact weigh-ins. */
     smooth: Boolean = true,
+    /** Say what the line and dots are; only until it has been seen once. */
+    explain: Boolean = false,
+    onExplained: () -> Unit = {},
 ) {
     val profile = state.profile ?: return
     val trendWeight = state.currentWeight ?: profile.startWeightKg
@@ -231,16 +242,17 @@ internal fun WeightCard(
     // With the scale turned on, tapping anywhere outside the buttons opens the Body screen.
     ThermidaCard(onClick = if (scaleEnabled) onOpen else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.weight), style = MaterialTheme.typography.titleMedium)
-            if (abs(change) >= 0.05) {
-                Spacer(Modifier.width(10.dp))
-                Pill(
-                    // "total": since your start weight, unlike the Body screen's 7-day change.
-                    (if (change > 0) "+" else "−") + abs(change).format(1) + " kg total",
-                    if (towardsGoal) MaterialTheme.colorScheme.primary else Nutrient.Protein,
-                )
+            Text(stringResource(R.string.weight), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            // The pill gets the space the buttons leave, so with large text it shrinks, not they.
+            Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                if (abs(change) >= 0.05) {
+                    Pill(
+                        // "total": since your start weight, unlike the Body screen's 7-day change.
+                        (if (change > 0) "+" else "−") + abs(change).format(1) + " kg total",
+                        if (towardsGoal) MaterialTheme.colorScheme.primary else Nutrient.Protein,
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
             if (state.plan.weighIns.isNotEmpty()) {
                 RoundIconButton(Icons.Rounded.History, "Weigh-in history", onHistory, size = 40.dp)
             }
@@ -271,15 +283,15 @@ internal fun WeightCard(
                 )
             }
         }
-        if (chart.hasWeighIns && chart.isLine) {
+        val showsLine = chart.hasWeighIns && chart.isLine
+        if (showsLine && explain) LaunchedEffect(Unit) { onExplained() }
+        if (showsLine && (explain || chart.windowed)) {
             Spacer(Modifier.height(6.dp))
             Text(
-                when {
-                    smooth && chart.windowed -> "Last $WINDOW_DAYS days · Line is your trend, dots are weigh-ins"
-                    smooth -> "Line is your trend, dots are your weigh-ins"
-                    chart.windowed -> "Last $WINDOW_DAYS days · Line joins your weigh-ins"
-                    else -> "Line joins your weigh-ins"
-                },
+                listOfNotNull(
+                    "Last $WINDOW_DAYS days".takeIf { chart.windowed },
+                    (if (smooth) "Line is your trend, dots are weigh-ins" else "Line joins your weigh-ins").takeIf { explain },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -329,7 +341,7 @@ internal fun SinceLast(change: Double, lastDate: LocalDate?, today: LocalDate, t
     val color = when {
         !moved -> quiet
         towardsGoalSign * change >= 0 -> MaterialTheme.colorScheme.primary
-        else -> Nutrient.Protein
+        else -> readable(Nutrient.Protein)
     }
     val day = when (lastDate) {
         null -> null
@@ -356,7 +368,7 @@ internal fun SinceLast(change: Double, lastDate: LocalDate?, today: LocalDate, t
 }
 
 @Composable
-internal fun WeightHistoryDialog(
+internal fun WeightHistorySheet(
     weighIns: List<WeightEntity>,
     profile: UserProfile?,
     onDelete: (WeightEntity) -> Unit,
@@ -365,66 +377,58 @@ internal fun WeightHistoryDialog(
     onDismiss: () -> Unit,
 ) {
     val formatter = remember { DateTimeFormatter.ofPattern("EEE, MMM d · HH:mm", Locale.getDefault()) }
-    // The last reading deleted here, offered back until the dialog closes or another one goes.
+    // The last reading deleted here, offered back until the sheet closes or another one goes.
     var removed by remember { mutableStateOf<WeightEntity?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text(stringResource(R.string.weigh_ins)) },
-        text = {
-            Column {
-                Text(
-                    stringResource(R.string.delete_any_reading_that_s_wrong),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                    items(weighIns.asReversed(), key = { it.id }) { entry ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${entry.kg.format(1)} kg", style = MaterialTheme.typography.titleSmall.merge(Numeric))
-                                Text(
-                                    Instant.ofEpochMilli(entry.timestamp).atZone(ZoneId.systemDefault()).format(formatter),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                entry.compositionLine(profile)?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            IconButton(onClick = {
-                                removed = entry
-                                onDelete(entry)
-                            }) {
-                                Icon(Icons.Rounded.DeleteOutline, "Delete reading", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+    Sheet(
+        title = stringResource(R.string.weigh_ins),
+        subtitle = stringResource(R.string.delete_any_reading_that_s_wrong),
+        onDismiss = onDismiss,
+        // The list scrolls by itself; see Sheet.
+        scrollable = false,
+    ) { _ ->
+        LazyColumn(Modifier.weight(1f, fill = false)) {
+            items(weighIns.asReversed(), key = { it.id }) { entry ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${entry.kg.format(1)} kg", style = MaterialTheme.typography.titleMedium.merge(Numeric))
+                        Text(
+                            Instant.ofEpochMilli(entry.timestamp).atZone(ZoneId.systemDefault()).format(formatter),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        entry.compositionLine(profile)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                }
-                removed?.let { gone ->
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Deleted ${gone.kg.format(1)} kg",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = {
-                            removed = null
-                            onUndo(gone)
-                        }) { Text("Undo") }
+                    IconButton(onClick = {
+                        removed = entry
+                        onDelete(entry)
+                    }) {
+                        Icon(Icons.Rounded.DeleteOutline, "Delete reading", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
-    )
+        }
+        removed?.let { gone ->
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Deleted ${gone.kg.format(1)} kg",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    removed = null
+                    onUndo(gone)
+                }) { Text("Undo") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -439,13 +443,17 @@ internal fun WeightStat(label: String, kg: Double, modifier: Modifier, highlight
     }
 }
 
-/** A logged meal. Tap to edit it; press and hold for a small menu with Delete. */
+/**
+ * A logged meal. Tap to edit it, swipe it left to delete it, or press and hold for a small menu. On a
+ * past day ([pastDay]) it also has a button that logs the same meal again today.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun MealRow(meal: MealWithItems, onClick: () -> Unit, onDelete: () -> Unit) {
+internal fun MealRow(meal: MealWithItems, onClick: () -> Unit, onDelete: () -> Unit, onLogAgain: () -> Unit, pastDay: Boolean) {
     val macros = meal.macros()
     var menuOpen by remember { mutableStateOf(false) }
-    Box {
+    val logAgain = if (pastDay) "Log again today" else "Log again"
+    SwipeToDelete(onDelete) {
         ThermidaCard(onClick = onClick, onLongClick = { menuOpen = true }, padding = 12.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -498,6 +506,10 @@ internal fun MealRow(meal: MealWithItems, onClick: () -> Unit, onDelete: () -> U
                     Text(macros.kcal.format(), style = MaterialTheme.typography.titleMedium.merge(Numeric))
                     Text(stringResource(R.string.kcal_2), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (pastDay) {
+                    Spacer(Modifier.width(10.dp))
+                    RoundIconButton(Icons.Rounded.Replay, logAgain, onLogAgain, size = 40.dp, content = MaterialTheme.colorScheme.primary)
+                }
             }
         }
         // The menu opens from the card's lower right corner, under the finger's usual resting place.
@@ -508,6 +520,14 @@ internal fun MealRow(meal: MealWithItems, onClick: () -> Unit, onDelete: () -> U
                 shape = RoundedCornerShape(16.dp),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
+                DropdownMenuItem(
+                    text = { Text(logAgain) },
+                    leadingIcon = { Icon(Icons.Rounded.Replay, null) },
+                    onClick = {
+                        menuOpen = false
+                        onLogAgain()
+                    },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.delete_meal), color = MaterialTheme.colorScheme.error) },
                     leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
@@ -570,32 +590,30 @@ internal fun EmptyMeals(isToday: Boolean, onScan: () -> Unit, onAdd: () -> Unit)
 }
 
 @Composable
-internal fun WeightDialog(initial: Double, day: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
+internal fun WeightSheet(initial: Double, day: String, onDismiss: () -> Unit, onSave: (Double) -> Unit) {
     var kg by remember { mutableDoubleStateOf(initial) }
-    val haptics = rememberHaptics()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = { Text(stringResource(R.string.log_weight)) },
-        text = {
-            NumberStepper(
-                label = day,
-                value = kg,
-                onValueChange = { kg = it },
-                range = 30.0..250.0,
-                step = 0.1,
-                unit = "kg",
-                decimals = 1,
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                haptics.click()
+    // A second tap while the sheet slides away must not log the weight twice.
+    var saved by remember { mutableStateOf(false) }
+    Sheet(title = stringResource(R.string.log_weight), onDismiss = onDismiss) { close ->
+        NumberStepper(
+            label = day,
+            value = kg,
+            onValueChange = { kg = it },
+            range = 30.0..250.0,
+            step = 0.1,
+            unit = "kg",
+            decimals = 1,
+            ruler = true,
+        )
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton(stringResource(R.string.save), {
+            if (!saved) {
+                saved = true
                 onSave(kg)
-            }) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+                close()
+            }
+        })
+    }
 }
 
 /**
@@ -610,8 +628,11 @@ internal fun WeightEntity.compositionLine(profile: UserProfile?): String? {
 /** The small blue "Log food" button: opens the Add food box. */
 @Composable
 internal fun LogFoodButton(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
+        modifier = Modifier.pressSpring(interaction),
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -619,6 +640,8 @@ internal fun LogFoodButton(onClick: () -> Unit) {
         Text(
             "Log food",
             style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }

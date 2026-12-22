@@ -96,6 +96,7 @@ class SettingsRepository(context: Context) {
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val smoothChartsKey = booleanPreferencesKey("smooth_charts")
     private val webSearchKey = booleanPreferencesKey("web_search")
+    private val chartHintKey = booleanPreferencesKey("weight_chart_hint_seen")
     private val coachTutorialKey = booleanPreferencesKey("coach_tutorial_done")
     private val coachOpensKey = intPreferencesKey("coach_opens")
     private val smartScaleKey = doublePreferencesKey("smart_scale")
@@ -178,6 +179,9 @@ class SettingsRepository(context: Context) {
     val aiWeeklyLimit: Flow<Long> = store.data.map { prefs -> prefs[weeklyLimitKey] ?: 0L }.distinctUntilChanged()
 
     /** False until the user has pulled the coach down once after turning it on (the hint shows until then). */
+    /** The line under the Diary's weight chart that explains it has been seen, so it isn't shown again. */
+    val chartHintSeen: Flow<Boolean> = store.data.map { prefs -> prefs[chartHintKey] ?: false }.distinctUntilChanged()
+
     val coachTutorialDone: Flow<Boolean> = store.data.map { prefs -> prefs[coachTutorialKey] ?: false }.distinctUntilChanged()
 
     /** The smart target's correction in use (see [SmartSchedule]), or null before its first change. */
@@ -406,6 +410,10 @@ class SettingsRepository(context: Context) {
             it[coachKey] = enabled
             if (enabled) it[coachTutorialKey] = false
         }
+    }
+
+    suspend fun setChartHintSeen() {
+        store.edit { it[chartHintKey] = true }
     }
 
     suspend fun setCoachTutorialDone() {

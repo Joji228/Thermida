@@ -130,7 +130,7 @@ fun CoachSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                             SwitchRow(
                                 title = "AI coach (beta)",
                                 subtitle = if (coachOn) {
-                                    "On. Pull down on any screen and hold to open it"
+                                    "Pull down on any screen and hold to open it"
                                 } else {
                                     "A chat that sees your meals, water, weigh-ins and body composition and explains how you're doing. Uses your AI engine"
                                 },
@@ -172,9 +172,9 @@ fun CoachSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                                 SwitchRow(
                                     title = "Read answers aloud",
                                     subtitle = if (speak) {
-                                        "On. Typed questions get a spoken answer too"
+                                        "Typed questions get a spoken answer too"
                                     } else {
-                                        "Off. Answers to questions you speak are always read aloud"
+                                        "Only answers to questions you speak are read aloud"
                                     },
                                     checked = speak,
                                     onChange = viewModel::setCoachSpeak,
@@ -185,9 +185,9 @@ fun CoachSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                                 SwitchRow(
                                     title = "Hands-free conversation",
                                     subtitle = if (handsFree) {
-                                        "On. After a spoken question, the mic opens again when the coach finishes talking"
+                                        "After a spoken question, the mic opens again when the coach finishes talking"
                                     } else {
-                                        "Off. Tap the mic for every question"
+                                        "Tap the mic for every question"
                                     },
                                     checked = handsFree,
                                     onChange = viewModel::setCoachHandsFree,
@@ -252,9 +252,9 @@ fun CoachSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                                 SwitchRow(
                                     title = "Suggested questions",
                                     subtitle = if (followUps) {
-                                        "On. The coach offers a next question when it helps"
+                                        "The coach offers a next question when it helps"
                                     } else {
-                                        "Off. No questions are suggested under answers"
+                                        "No questions are suggested under answers"
                                     },
                                     checked = followUps,
                                     onChange = viewModel::setCoachFollowUps,

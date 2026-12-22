@@ -1,5 +1,8 @@
 package app.thermida.ui.components
 
+import androidx.compose.foundation.text.TextAutoSize
+import app.thermida.ui.theme.readable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -211,15 +214,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: String? 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = {
             haptics.click()
             onClick()
         },
         enabled = enabled,
+        interactionSource = interaction,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(56.dp)
+            .pressSpring(interaction, 0.97f),
         shape = RoundedCornerShape(18.dp),
         color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = if (enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -239,9 +245,11 @@ fun SecondaryButton(
     /** Tinted with the accent colour instead of neutral grey. */
     accent: Boolean = false,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = modifier.height(40.dp),
+        interactionSource = interaction,
+        modifier = modifier.height(40.dp).pressSpring(interaction),
         shape = RoundedCornerShape(14.dp),
         color = if (accent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = if (accent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -270,9 +278,11 @@ fun RoundIconButton(
     container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: Color = MaterialTheme.colorScheme.onSurface,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = modifier.size(size),
+        interactionSource = interaction,
+        modifier = modifier.size(size).pressSpring(interaction, 0.9f),
         shape = CircleShape,
         color = container,
         contentColor = content,
@@ -296,14 +306,17 @@ fun <T> PillSelector(
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
             val isSelected = option == selected
+            val interaction = remember { MutableInteractionSource() }
             Surface(
+                interactionSource = interaction,
                 onClick = {
                     haptics.tick()
                     onSelect(option)
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(42.dp),
+                    .height(42.dp)
+                    .pressSpring(interaction),
                 shape = RoundedCornerShape(14.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -318,7 +331,7 @@ fun <T> PillSelector(
     }
 }
 
-/** Big number with −/+ buttons and a slider for coarse moves. */
+/** Big number with −/+ buttons, and a slider for coarse moves or a [ruler] for exact ones. */
 @Composable
 fun NumberStepper(
     label: String,
@@ -331,6 +344,7 @@ fun NumberStepper(
     decimals: Int = 0,
     /** Precision kept for a typed value; the −/+ buttons move by [step]. */
     typedStep: Double = step,
+    ruler: Boolean = false,
 ) {
     fun snap(v: Double, by: Double = step) = ((v / by).roundToInt() * by).coerceIn(range.start, range.endInclusive)
     var editing by remember { mutableStateOf(false) }
@@ -378,11 +392,15 @@ fun NumberStepper(
             RepeatIconButton(Icons.Rounded.Add, "Increase") { onValueChange(snap(value + step)) }
         }
         Spacer(Modifier.height(8.dp))
-        ThinSlider(
-            value = value.toFloat(),
-            onValueChange = { onValueChange(snap(it.toDouble())) },
-            valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
-        )
+        if (ruler) {
+            NumberRuler(value, onValueChange, range, step, description = "$label, $unit")
+        } else {
+            ThinSlider(
+                value = value.toFloat(),
+                onValueChange = { onValueChange(snap(it.toDouble())) },
+                valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+            )
+        }
     }
 }
 
@@ -483,6 +501,7 @@ fun RepeatIconButton(
     Box(
         modifier = Modifier
             .size(size)
+            .pressSpring(pressed, 0.88f)
             .clip(CircleShape)
             .background(
                 if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -675,7 +694,10 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
-        color = color,
+        color = readable(color),
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).merge(Numeric),
+        maxLines = 1,
+        // Shrinks rather than pushing its neighbours away when the phone's font size is large.
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelMedium.fontSize),
     )
 }

@@ -1,5 +1,6 @@
 package app.thermida.ui.settings
 
+import app.thermida.ui.components.WavyLoader
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
 import androidx.compose.foundation.BorderStroke
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -508,7 +508,7 @@ internal fun CheckStatus(check: KeyCheck) {
     when (check) {
         KeyCheck.Idle -> Unit
         KeyCheck.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            WavyLoader(size = 18.dp)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.checking), style = MaterialTheme.typography.bodyMedium)
         }

@@ -1,5 +1,11 @@
 package app.thermida.ui.settings
 
+import app.thermida.ui.theme.shades
+import androidx.compose.material.icons.rounded.Wallpaper
+import app.thermida.ui.components.CollapsingTitle
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import app.thermida.domain.Nutrition
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
@@ -96,6 +102,7 @@ import kotlin.math.roundToInt
 import java.time.format.DateTimeFormatter
 import androidx.compose.material.icons.automirrored.rounded.ShowChart
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -128,21 +135,14 @@ fun SettingsScreen(
         uri?.let { viewModel.import(context, it) }
     }
 
+    val title = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars),
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .nestedScroll(title.nestedScrollConnection),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoundIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onBack)
-            Spacer(Modifier.width(14.dp))
-            Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineSmall)
-        }
+        CollapsingTitle(stringResource(R.string.settings), onBack, title)
 
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
@@ -183,7 +183,7 @@ fun SettingsScreen(
                             SwitchRow(
                                 title = "Smart target",
                                 subtitle = when {
-                                    p?.smartTarget == false -> "Off. Your calories use the standard formula only"
+                                    p?.smartTarget == false -> "Your calories use the standard formula only"
                                     p?.customKcal != null -> "Paused while you use your own calorie target"
                                     estimate == null -> "Tunes your calories to how your body responds"
                                     estimate.active -> "Real burn about ${estimate.measuredTdee!!.format()} kcal a day " +
@@ -223,9 +223,9 @@ fun SettingsScreen(
                             SwitchRow(
                                 title = "Regional food hints",
                                 subtitle = if (greek) {
-                                    "On. Tuned for Greek and European foods"
+                                    "Tuned for Greek and European foods"
                                 } else {
-                                    "Off. No regional tuning"
+                                    "No regional tuning"
                                 },
                                 checked = greek,
                                 onChange = viewModel::setGreekTuning,
@@ -238,9 +238,9 @@ fun SettingsScreen(
                             SwitchRow(
                                 title = "Use Open Food Facts",
                                 subtitle = if (foodFactsOn) {
-                                    "On. Packaged foods are checked against real labels"
+                                    "Packaged foods are checked against real labels"
                                 } else {
-                                    "Off. Check packaged foods against a free label database"
+                                    "Check packaged foods against a free label database"
                                 },
                                 checked = foodFactsOn,
                                 onChange = viewModel::setUseFoodFacts,
@@ -254,8 +254,8 @@ fun SettingsScreen(
                                 title = "Web search",
                                 subtitle = when {
                                     !hasDeepSeekKey -> "Needs a DeepSeek key (AI engine)"
-                                    webOn -> "On. Looks up brands and restaurant dishes · about \$0.75 per 1,000"
-                                    else -> "Off. The AI uses what it already knows"
+                                    webOn -> "Looks up brands and restaurant dishes · about \$0.75 per 1,000"
+                                    else -> "The AI uses what it already knows"
                                 },
                                 checked = webOn,
                                 onChange = viewModel::setWebSearch,
@@ -324,9 +324,9 @@ fun SettingsScreen(
                             SwitchRow(
                                 title = "Smooth chart lines",
                                 subtitle = if (smooth) {
-                                    "On. Charts show your trend, not daily swings"
+                                    "Charts show your trend, not daily swings"
                                 } else {
-                                    "Off. Charts join your exact readings"
+                                    "Charts join your exact readings"
                                 },
                                 checked = smooth,
                                 onChange = viewModel::setSmoothCharts,
@@ -346,7 +346,7 @@ fun SettingsScreen(
                             val haptics = rememberHaptics()
                             SwitchRow(
                                 title = "Haptic feedback",
-                                subtitle = if (hapticsOn) "On. Taps, switches and gestures vibrate" else "Off. Nothing vibrates",
+                                subtitle = if (hapticsOn) "Taps, switches and gestures vibrate" else "Nothing vibrates",
                                 checked = hapticsOn,
                                 onChange = { on ->
                                     viewModel.setHapticsEnabled(on)
@@ -796,11 +796,11 @@ private fun AccentPicker(selected: AccentColor, onSelect: (AccentColor) -> Unit,
             Text(stringResource(R.string.accent_color), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             Text(selected.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        AccentColor.entries.chunked(5).forEach { rowColors ->
+        AccentColor.entries.chunked(6).forEach { rowColors ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 rowColors.forEach { accent ->
                     val isSelected = accent == selected
-                    val color = if (dark) accent.dark else accent.light
+                    val color = accent.shades().let { if (dark) it.dark else it.light }
                     Box(
                         Modifier
                             .size(48.dp)
@@ -826,6 +826,14 @@ private fun AccentPicker(selected: AccentColor, onSelect: (AccentColor) -> Unit,
                                 contentDescription = ", selected",
                                 tint = if (dark) Color(0xFF0A0A0A) else Color.White,
                                 modifier = Modifier.size(22.dp),
+                            )
+                        } else if (accent == AccentColor.WALLPAPER) {
+                            // Marks the one that follows the phone's wallpaper, whatever color it is today.
+                            Icon(
+                                Icons.Rounded.Wallpaper,
+                                contentDescription = null,
+                                tint = if (dark) Color(0xFF0A0A0A) else Color.White,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }

@@ -56,9 +56,14 @@ class CoachFollowUpsTest {
         val recent = morning.toLocalDate().minusDays(1)
         assertEquals("What's a good breakfast for my goal?", CoachStarters.pick(morning, targets, Macros(), recent).first())
 
+        val nothingYet = CoachStarters.pick(morning.withHour(12), targets, Macros(), recent)
+        assertEquals(listOf("What should I eat today?", "Am I eating enough protein?", "Explain my last weigh-in"), nothingYet)
+
         val afternoon = LocalDateTime.parse("2026-10-24T16:00")
         assertEquals("How can I hit my protein today?", CoachStarters.pick(afternoon, targets, Macros(kcal = 900.0, protein = 40.0), recent).first())
         assertEquals("I went over today. What now?", CoachStarters.pick(afternoon, targets, Macros(kcal = 2300.0, protein = 160.0), recent).first())
+
+        assertTrue(CoachStarters.pick(afternoon, targets, Macros(kcal = 2300.0, protein = 160.0), recent).none { "dinner" in it })
 
         val stale = CoachStarters.pick(afternoon, targets, Macros(kcal = 900.0, protein = 100.0), morning.toLocalDate().minusDays(10))
         assertTrue("How's my weight trending?" in stale)

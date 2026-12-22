@@ -1,5 +1,8 @@
 package app.thermida.ui.dashboard
 
+import androidx.compose.material3.Snackbar
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.thermida.voice.VoiceLanguage
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -162,6 +165,9 @@ fun DashboardScreen(
     onOpenMeal: (Long) -> Unit,
     onSettings: () -> Unit,
     onOpenBody: () -> Unit,
+    /** Set by the "Log weight" app shortcut: opens the weight sheet once today's numbers are in. */
+    logWeight: Boolean = false,
+    onLogWeightOpened: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val smartNotice by viewModel.smartNotice.collectAsStateWithLifecycle()
@@ -173,6 +179,15 @@ fun DashboardScreen(
     var showWeightDialog by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
 
+    val chartHint by viewModel.chartHint.collectAsStateWithLifecycle()
+
+    LaunchedEffect(logWeight, state.loading, state.date) {
+        if (logWeight && !state.loading && state.date == state.today) {
+            showWeightDialog = true
+            onLogWeightOpened()
+        }
+    }
+
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val swipe = remember { DaySwipe(scope, listState, viewModel::previousDay, viewModel::nextDay, pastToday = onScan) }
@@ -183,6 +198,14 @@ fun DashboardScreen(
             val removed = viewModel.removeMeal(id) ?: return@launch
             val result = snackbar.showSnackbar("Meal deleted", actionLabel = "Undo", duration = SnackbarDuration.Short)
             if (result == SnackbarResult.ActionPerformed) viewModel.restoreMeal(removed)
+        }
+    }
+    val logAgain: (Long) -> Unit = { id ->
+        scope.launch {
+            val copy = viewModel.logAgain(id) ?: return@launch
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar("Logged again today", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.removeMeal(copy)
         }
     }
     swipe.canGoNext = state.date < state.today
@@ -243,6 +266,8 @@ fun DashboardScreen(
                     onHistory = { showHistory = true },
                     onOpen = onOpenBody,
                     smooth = smoothCharts,
+                    explain = chartHint,
+                    onExplained = viewModel::chartHintShown,
                 )
             }
             item {
@@ -275,7 +300,13 @@ fun DashboardScreen(
                     )
                 }
                 items(meals, key = { it.meal.id }) { meal ->
-                    MealRow(meal, onClick = { onOpenMeal(meal.meal.id) }, onDelete = { deleteWithUndo(meal.meal.id) })
+                    MealRow(
+                        meal,
+                        onClick = { onOpenMeal(meal.meal.id) },
+                        onDelete = { deleteWithUndo(meal.meal.id) },
+                        onLogAgain = { logAgain(meal.meal.id) },
+                        pastDay = state.date < state.today,
+                    )
                 }
             }
         }
@@ -284,12 +315,20 @@ fun DashboardScreen(
             hostState = snackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 88.dp),
-        )
+                .padding(bottom = 4.dp),
+        ) { data ->
+            Snackbar(
+                data,
+                shape = RoundedCornerShape(18.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                actionColor = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 
     if (showHistory) {
-        WeightHistoryDialog(
+        WeightHistorySheet(
             weighIns = state.plan.weighIns,
             profile = state.profile,
             onDelete = viewModel::deleteWeight,
@@ -321,14 +360,12 @@ fun DashboardScreen(
     }
     if (showWeightDialog) {
         val day = remember { state.date }
-        WeightDialog(
+        WeightSheet(
             initial = state.currentWeight ?: 80.0,
             day = dayLabel(day, state.today),
             onDismiss = { showWeightDialog = false },
-            onSave = {
-                viewModel.logWeight(it, day)
-                showWeightDialog = false
-            },
+            // The sheet slides itself away after saving.
+            onSave = { viewModel.logWeight(it, day) },
         )
     }
 }
@@ -345,7 +382,8 @@ private fun Header(date: LocalDate, today: LocalDate, onPrev: () -> Unit, onNext
     val title = when (date) {
         today -> "Today"
         today.minusDays(1) -> "Yesterday"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE, MMM d", LocalConfiguration.current.locales[0]))
+        // The weekday is on the line above.
+        else -> date.format(DateTimeFormatter.ofPattern("MMM d", LocalConfiguration.current.locales[0]))
     }
     Row(
         Modifier
@@ -354,38 +392,45 @@ private fun Header(date: LocalDate, today: LocalDate, onPrev: () -> Unit, onNext
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
+            val dateSize = MaterialTheme.typography.labelLarge.fontSize
             Text(
                 date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", LocalConfiguration.current.locales[0])),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = dateSize),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Shrinks to fit a long date next to the header buttons, so the day arrows are never
-                // pushed off on a narrow phone.
+                // The title takes whatever room is left and shrinks to fit it, so the arrows stay in
+                // one place from day to day and can be tapped again and again.
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineMedium,
                     maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
-                    modifier = Modifier.weight(1f, fill = false),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.headlineMedium.fontSize),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = onPrev, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.ChevronLeft, "Previous day", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onNext, enabled = date < today, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        Icons.Rounded.ChevronRight,
-                        "Next day",
-                        tint = if (date < today) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outlineVariant,
-                    )
-                }
+                DayArrow(Icons.Rounded.ChevronLeft, "Previous day", enabled = true, onPrev)
+                DayArrow(Icons.Rounded.ChevronRight, "Next day", enabled = date < today, onNext)
             }
         }
+        Spacer(Modifier.width(4.dp))
         onQuickAdd?.let {
             LogFoodButton(it)
             Spacer(Modifier.width(8.dp))
         }
         RoundIconButton(Icons.Rounded.Settings, "Settings", onSettings, size = 44.dp)
+    }
+}
+
+@Composable
+private fun DayArrow(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(width = 40.dp, height = 48.dp)) {
+        Icon(
+            icon,
+            description,
+            tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.size(28.dp),
+        )
     }
 }

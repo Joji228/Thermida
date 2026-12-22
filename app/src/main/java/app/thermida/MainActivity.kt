@@ -1,5 +1,8 @@
 package app.thermida
 
+import android.content.Intent
+import app.thermida.ui.components.pressSpring
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.view.KeyEvent
@@ -162,6 +165,14 @@ import kotlinx.serialization.Serializable
 class MainActivity : ComponentActivity() {
     private var ready = false
 
+    /** The app shortcut Thermida was opened with, until the screens have acted on it. */
+    private var shortcut by mutableStateOf<AppShortcut?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        AppShortcut.from(intent)?.let { shortcut = it }
+    }
+
     /** On the Scan screen either volume key snaps and analyzes; anywhere else they change the volume. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val shutter = HardwareShutter.onPress
@@ -187,8 +198,11 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { !ready }
         super.onCreate(savedInstanceState)
         val container = (application as ThermidaApp).container
+        // Only on a fresh start: a screen rebuilt later still carries the intent it was opened with.
+        if (savedInstanceState == null) shortcut = AppShortcut.from(intent)
 
         setContent {
+            LaunchedEffect(Unit) { container.settings.coachEnabled.collect { AppShortcut.publish(applicationContext, coachOn = it) } }
             val themeMode by container.settings.theme.collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
             val accent by container.settings.accent.collectAsStateWithLifecycle(initialValue = AccentColor.Default)
             val dark = when (themeMode) {
@@ -219,7 +233,7 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background),
                 ) {
-                    start?.let { ThermidaNavHost(container, it) }
+                    start?.let { ThermidaNavHost(container, it, shortcut, onShortcutDone = { shortcut = null }) }
                     // The update popup, offered once per launch when a newer version exists.
                     if (start is TodayRoute) UpdatePrompt(container.updater)
                 }
@@ -232,7 +246,7 @@ class MainActivity : ComponentActivity() {
 // the Scaffold's content padding is deliberately left unused.
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-private fun ThermidaNavHost(container: AppContainer, start: Any) {
+private fun ThermidaNavHost(container: AppContainer, start: Any, shortcut: AppShortcut?, onShortcutDone: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
@@ -259,6 +273,31 @@ private fun ThermidaNavHost(container: AppContainer, start: Any) {
     var bloomCenterY by remember { mutableFloatStateOf(0f) }
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
+
+    // An app shortcut goes to its place from wherever the app was left.
+    var logWeight by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(shortcut) {
+        if (shortcut == null) return@LaunchedEffect
+        nav.currentBackStackEntryFlow.first() // the first screen is in place
+        // Nothing to open before the setup questions are answered.
+        if (container.settings.profile.first() != null) {
+            coachOpen = false
+            when (shortcut) {
+                AppShortcut.SCAN -> nav.switchTab(ScanRoute)
+                AppShortcut.WEIGHT -> {
+                    container.viewedDay.value = container.clock.today.value
+                    nav.toDiary()
+                    logWeight = true
+                }
+                AppShortcut.COACH -> {
+                    nav.toDiary()
+                    // A pinned shortcut can outlive the coach being switched off: offer to turn it on.
+                    if (container.settings.coachEnabled.first()) coachOpen = true else nav.navigate(CoachSettingsRoute)
+                }
+            }
+        }
+        onShortcutDone()
+    }
 
     Box(
         Modifier
@@ -331,6 +370,8 @@ private fun ThermidaNavHost(container: AppContainer, start: Any) {
                             onOpenMeal = { nav.navigate(ResultRoute(it)) },
                             onSettings = { nav.navigate(SettingsRoute) },
                             onOpenBody = { nav.navigate(BodyRoute) },
+                            logWeight = logWeight,
+                            onLogWeightOpened = { logWeight = false },
                         )
                     }
                 }
@@ -721,6 +762,11 @@ private fun NavHostController.switchTab(route: Any) {
     }
 }
 
+/** Back to the diary, closing whatever is open over it. */
+private fun NavHostController.toDiary() {
+    if (!popBackStack<TodayRoute>(inclusive = false)) navigate(TodayRoute) { popUpTo(0) { inclusive = true } }
+}
+
 @Composable
 private fun BottomBar(scanSelected: Boolean, onToday: () -> Unit, onScan: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -746,11 +792,14 @@ private fun BottomBar(scanSelected: Boolean, onToday: () -> Unit, onScan: () -> 
 @Composable
 private fun BarItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val haptics = rememberHaptics()
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = {
             haptics.tick()
             onClick()
         },
+        interactionSource = interaction,
+        modifier = Modifier.pressSpring(interaction),
         shape = RoundedCornerShape(18.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         contentColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

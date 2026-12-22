@@ -1,5 +1,6 @@
 package app.thermida.ui.dashboard
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import app.thermida.voice.VoiceLanguage
 import androidx.lifecycle.ViewModel
@@ -78,6 +79,15 @@ class DashboardViewModel(private val app: AppContainer) : ViewModel() {
 
     /** Whether the weight chart draws the smoothed trend or the exact weigh-ins (a setting). */
     val smoothCharts = app.settings.smoothCharts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /** Whether to explain the weight chart. Decided once per launch, so the line doesn't vanish while it's being read. */
+    val chartHint = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch { chartHint.value = !app.settings.chartHintSeen.first() }
+    }
+
+    fun chartHintShown() = write { app.settings.setChartHintSeen() }
 
     /** The smart target's latest change to the calorie target, until it's been seen. */
     val smartNotice = app.settings.smartNotice.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -196,6 +206,31 @@ class DashboardViewModel(private val app: AppContainer) : ViewModel() {
             throw e
         } catch (e: Exception) {
             problems.tryEmit("Couldn't delete the meal. ${e.message.orEmpty()}".trim())
+            null
+        }
+    }
+
+    /**
+     * Logs a copy of a meal today, as the same kind of meal and with its own copy of the photo.
+     * Returns the new meal's id for the undo, or null if it couldn't be saved.
+     */
+    suspend fun logAgain(id: Long): Long? {
+        return try {
+            val meal = app.repository.meal(id) ?: return null
+            val today = app.clock.today.value
+            app.repository.saveMeal(
+                meal.meal.copy(
+                    id = 0,
+                    date = today.toString(),
+                    timestamp = EntryTime.stamp(today, EntryTime.meal(MealType.parse(meal.meal.mealType)), today),
+                    photoPath = app.photos.copyMealPhoto(meal.meal.photoPath),
+                ),
+                meal.items,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            problems.tryEmit("Couldn't log the meal. ${e.message.orEmpty()}".trim())
             null
         }
     }

@@ -8,6 +8,7 @@ class AccentColorTest {
     fun savedNamesStillLoad() {
         assertEquals(AccentColor.LIME, AccentColor.fromName("LIME"))
         assertEquals(AccentColor.PINK, AccentColor.fromName("PINK"))
+        assertEquals(AccentColor.WALLPAPER, AccentColor.fromName("WALLPAPER"))
     }
 
     @Test

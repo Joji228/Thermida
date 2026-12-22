@@ -1,5 +1,7 @@
 package app.thermida.ui.dashboard
 
+import app.thermida.ui.components.pressSpring
+import app.thermida.ui.components.WavyLoader
 import app.thermida.voice.VoiceLanguage
 import app.thermida.voice.VoiceInput
 import app.thermida.voice.SpeechText
@@ -580,7 +582,17 @@ private fun DescribeFood(
             TextButton(onClick = onEnterByHand, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Enter manually") }
         }
         Spacer(Modifier.weight(1f))
-        Button(onClick = { estimate() }, enabled = text.isNotBlank() && !busy) {
+        val press = remember { MutableInteractionSource() }
+        Button(
+            onClick = { estimate() },
+            enabled = text.isNotBlank() && !busy,
+            interactionSource = press,
+            modifier = Modifier.pressSpring(press),
+        ) {
+            if (busy) {
+                WavyLoader(size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+            }
             Text(
                 when {
                     searching -> "Searching the web…"

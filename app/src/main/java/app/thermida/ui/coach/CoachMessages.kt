@@ -1,5 +1,6 @@
 package app.thermida.ui.coach
 
+import app.thermida.ui.components.WavyLoader
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
@@ -27,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -187,11 +187,7 @@ internal fun CoachText(text: String, typing: Boolean = false, onTyped: () -> Uni
 @Composable
 internal fun Thinking(label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(
-            Modifier.size(14.dp),
-            strokeWidth = 2.dp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        WavyLoader(size = 18.dp)
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

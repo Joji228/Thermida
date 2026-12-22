@@ -1,5 +1,6 @@
 package app.thermida.ui.result
 
+import app.thermida.ui.components.WavyLoader
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.res.stringResource
 import app.thermida.R
@@ -68,7 +69,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.rounded.Search
 import app.thermida.data.FoodFact
 import app.thermida.data.FoodSource
@@ -552,7 +552,7 @@ private fun AddItemDialog(
                         { query = it },
                         label = { Text(stringResource(R.string.search_open_food_facts)) },
                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                        trailingIcon = { if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) },
+                        trailingIcon = { if (searching) WavyLoader(size = 20.dp) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),

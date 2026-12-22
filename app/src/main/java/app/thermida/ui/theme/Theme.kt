@@ -108,11 +108,12 @@ private val ThermidaTypography = Typography().run {
 
 @Composable
 fun ThermidaTheme(dark: Boolean, accent: AccentColor = AccentColor.Default, content: @Composable () -> Unit) {
-    val colors = remember(dark, accent) {
+    val shades = accent.shades()
+    val colors = remember(dark, shades) {
         if (dark) {
-            DarkColors.copy(primary = accent.dark, primaryContainer = accent.darkContainer, onPrimaryContainer = accent.dark)
+            DarkColors.copy(primary = shades.dark, primaryContainer = shades.darkContainer, onPrimaryContainer = shades.dark)
         } else {
-            LightColors.copy(primary = accent.light, primaryContainer = accent.lightContainer, onPrimaryContainer = accent.onLightContainer)
+            LightColors.copy(primary = shades.light, primaryContainer = shades.lightContainer, onPrimaryContainer = shades.onLightContainer)
         }
     }
     MaterialTheme(

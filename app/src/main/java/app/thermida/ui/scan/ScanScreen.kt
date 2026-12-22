@@ -1,5 +1,7 @@
 package app.thermida.ui.scan
 
+import androidx.compose.animation.core.spring
+import app.thermida.ui.components.WavyLoader
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -620,7 +622,7 @@ private fun ScanButton(enabled: Boolean, description: String, onClick: () -> Uni
     val haptics = rememberHaptics()
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, tween(110), label = "scan")
+    val scale by animateFloatAsState(if (pressed) 0.86f else 1f, spring(dampingRatio = 0.45f, stiffness = 600f), label = "scan")
     Box(
         Modifier
             .size(84.dp)
@@ -862,18 +864,19 @@ private fun AnalyzingOverlay(photo: java.io.File?, onCancel: () -> Unit) {
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .graphicsLayer {
-                        scaleX = pulse
-                        scaleY = pulse
-                    }
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(26.dp), tint = accent)
+            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                WavyLoader(size = 64.dp, color = accent, strokeWidth = 3.dp, waves = 11)
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    null,
+                    Modifier
+                        .size(26.dp)
+                        .graphicsLayer {
+                            scaleX = pulse
+                            scaleY = pulse
+                        },
+                    tint = accent,
+                )
             }
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.estimating_your_meal), style = MaterialTheme.typography.titleMedium, color = OnCamera)

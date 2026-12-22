@@ -82,7 +82,7 @@ fun DevicesScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                             SwitchRow(
                                 title = "Xiaomi smart scale",
                                 subtitle = if (state.scaleEnabled) {
-                                    "On. Open Thermida and step on the scale; weigh-ins save by themselves"
+                                    "Open Thermida and step on the scale; weigh-ins save by themselves"
                                 } else {
                                     "For the Mi Body Composition Scale 2 (XMTZC05HM). Adds weigh-ins over Bluetooth and a Body screen"
                                 },
